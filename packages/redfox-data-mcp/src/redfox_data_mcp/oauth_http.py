@@ -7,9 +7,13 @@ REDFOX_MCP_AUTH_MODE=oauth 或 multi 时启用。OAuth 端点不要求 API Key�
 from __future__ import annotations
 
 import argparse
+import base64
+import binascii
 import hmac
 import json
+import logging
 import os
+from urllib.parse import parse_qsl, unquote, urlencode
 
 from starlette.requests import Request
 from starlette.types import ASGIApp, Receive, Scope, Send
@@ -21,6 +25,9 @@ from redfox_data_mcp.oauth import (
     build_auth,
     handle_oauth_resume,
 )
+
+# 复用 uvicorn 已配置的 handler，保证这条调试日志能出现在 CAP 的函数日志里
+_log = logging.getLogger("uvicorn.error")
 
 # 公开客户端换令牌不带 client_secret。SDK 的元数据只公布带密钥的两种方式，
 # 豆包审核要求 token_endpoint_auth_methods_supported 包含 none。
@@ -229,6 +236,119 @@ def _normalize_register_body(body: bytes) -> bytes:
     return json.dumps(payload, separators=(",", ":")).encode()
 
 
+class _TokenCompatMiddleware:
+    """POST /token 表单缺 client_id 时，从 Authorization: Basic 头补进表单。
+
+    豆包连接器按 client_secret_basic 惯例把 client_id 只放在 Authorization 头
+    （RFC 6749 §2.3.1 客户端凭据位置），SDK 的 ClientAuthenticator 只读表单
+    client_id，缺失即 401 "Missing client_id"（2026-11-16 换令牌 401 第三次
+    根因）。表单已有 client_id 的请求原样透传；JSON 请求体（个别客户端会这么
+    发，SDK 只解析表单编码）转为表单。附带一条请求形态日志（不含任何密钥）
+    便于线上对账。
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope.get("type") != "http" or scope.get("method") != "POST":
+            await self.app(scope, receive, send)
+            return
+        chunks = bytearray()
+        while True:
+            message = await receive()
+            if message["type"] != "http.request":
+                break
+            chunks.extend(message.get("body") or b"")
+            if not message.get("more_body"):
+                break
+        body = _inject_token_client_id(bytes(chunks), scope)
+        if len(body) != len(chunks):
+            headers = [
+                (key, value)
+                for key, value in scope.get("headers") or []
+                if key.lower() != b"content-length"
+            ]
+            headers.append((b"content-length", str(len(body)).encode()))
+            scope = {**scope, "headers": headers}
+        sent = False
+
+        async def replay() -> dict:
+            nonlocal sent
+            if sent:
+                return {"type": "http.disconnect"}
+            sent = True
+            return {"type": "http.request", "body": body, "more_body": False}
+
+        await self.app(scope, replay, send)
+
+
+def _inject_token_client_id(body: bytes, scope: Scope) -> bytes:
+    headers = {
+        key.decode("latin1").lower(): value.decode("latin1")
+        for key, value in scope.get("headers") or []
+    }
+    content_type = headers.get("content-type", "")
+    if "application/json" in content_type:
+        try:
+            payload = json.loads(body)
+        except json.JSONDecodeError:
+            _log_token_shape(headers, None, None)
+            return body
+        if not isinstance(payload, dict) or "grant_type" not in payload:
+            _log_token_shape(headers, None, None)
+            return body
+        form = {str(k): str(v) for k, v in payload.items() if v is not None}
+        modified = True
+    elif "application/x-www-form-urlencoded" in content_type:
+        form = dict(parse_qsl(body.decode("utf-8", "replace"), keep_blank_values=True))
+        modified = False
+    else:
+        _log_token_shape(headers, None, None)
+        return body
+
+    if not form.get("client_id"):
+        client_id = _client_id_from_basic(headers.get("authorization", ""))
+        if client_id:
+            form["client_id"] = client_id
+            modified = True
+    _log_token_shape(headers, form, form.get("client_id"))
+    return urlencode(form).encode() if modified else body
+
+
+def _client_id_from_basic(authorization: str) -> str:
+    if not authorization.startswith("Basic "):
+        return ""
+    try:
+        decoded = base64.b64decode(authorization[6:]).decode("utf-8")
+    except (ValueError, UnicodeDecodeError, binascii.Error):
+        return ""
+    if ":" not in decoded:
+        return ""
+    client_id, _ = decoded.split(":", 1)
+    return unquote(client_id)
+
+
+def _log_token_shape(headers: dict, form: dict | None, client_id: str | None) -> None:
+    authorization = headers.get("authorization", "")
+    scheme = authorization.split(" ", 1)[0] if authorization else "-"
+    keys = sorted(form.keys()) if form is not None else []
+    shape = f"{client_id[:8]}.." if client_id else "-"
+    _log.info(
+        "token request: form_keys=%s auth_scheme=%s client_id=%s",
+        keys,
+        scheme,
+        shape,
+    )
+
+
+def _wrap_token_route(app) -> None:
+    for route in getattr(app, "routes", []):
+        if getattr(route, "path", None) == "/token":
+            route.app = _TokenCompatMiddleware(route.app)
+            return
+
+
 def _wrap_authorization_metadata(app) -> None:
     for route in getattr(app, "routes", []):
         if getattr(route, "path", None) == "/.well-known/oauth-authorization-server":
@@ -249,6 +369,7 @@ def build_app(mcp):
     _wrap_mcp_route(app)
     _wrap_authorization_metadata(app)
     _wrap_register_route(app)
+    _wrap_token_route(app)
     return app
 
 
