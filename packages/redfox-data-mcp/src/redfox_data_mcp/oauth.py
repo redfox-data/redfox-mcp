@@ -276,9 +276,18 @@ class _DoubaoCompatClient(OAuthClientInformationFull):
 
     @model_validator(mode="after")
     def _force_public_client(self) -> "_DoubaoCompatClient":
-        # 公开客户端修复上线前注册的旧记录默认 client_secret_post 且客户端
-        # 不持有 secret，读取时归一为公开客户端；显式声明 client_secret_basic
-        # 的机密客户端记录保持原样，secret 校验交给 SDK 的 ClientAuthenticator。
+        # 豆包客户端换令牌不带 client_secret（公开客户端行为；2026-11-16 线上
+        # 授权失败根因：basic 校验 401）。读取时一律归一公开客户端、不校验
+        # secret；DCR 响应仍按注册请求回显 basic + secret，平台预检不受影响。
+        if self.redirect_uris and any(
+            str(uri).startswith(DOUBAO_CALLBACK_PREFIX) for uri in self.redirect_uris
+        ):
+            self.token_endpoint_auth_method = "none"
+            self.client_secret = None
+            self.client_secret_expires_at = None
+            return self
+        # 其他客户端：兼容公开客户端修复上线前的旧记录（默认 client_secret_post
+        # 且客户端不持有 secret），读取时同样归一为公开客户端。
         if self.token_endpoint_auth_method == "client_secret_post":
             self.token_endpoint_auth_method = "none"
             self.client_secret = None
