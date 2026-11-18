@@ -22,6 +22,7 @@ members = [
     "redfox-kuaishou-mcp",
     "redfox-mcp",
     "redfox-mcp-core",
+    "redfox-qwen-mcp",
     "redfox-tiktok-mcp",
     "redfox-tools-mcp",
     "redfox-toutiao-mcp",
@@ -1324,7 +1325,7 @@ requires-dist = [
 
 [[package]]
 name = "redfox-python-sdk"
-version = "0.7.10"
+version = "0.7.11"
 source = { directory = "../redfox-python-sdk" }
 dependencies = [
     { name = "httpx" },
@@ -1332,6 +1333,17 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [{ name = "httpx", specifier = ">=0.25.0" }]
+
+[[package]]
+name = "redfox-qwen-mcp"
+version = "0.1.0"
+source = { editable = "packages/redfox-qwen-mcp" }
+dependencies = [
+    { name = "redfox-mcp-core" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "redfox-mcp-core", editable = "packages/redfox-mcp-core" }]
 
 [[package]]
 name = "redfox-tiktok-mcp"
