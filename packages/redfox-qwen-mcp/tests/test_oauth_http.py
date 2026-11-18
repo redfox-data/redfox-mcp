@@ -233,5 +233,38 @@ class QwenClientTests(unittest.TestCase):
         self.assertEqual(_normalize_register_body(declared), declared)
 
 
+class PrefixPathTests(unittest.TestCase):
+    """REDFOX_MCP_PATH=/qwen/mcp：应用直接按带前缀路径挂载，FC 路由无需重写。"""
+
+    def test_mcp_mounted_at_prefixed_path(self):
+        from redfox_qwen_mcp.oauth_http import build_app
+        from redfox_qwen_mcp.server import mcp
+
+        with patch.dict(os.environ, {"REDFOX_MCP_PATH": "/qwen/mcp"}):
+            app = build_app(mcp)
+        with TestClient(app) as client:
+            missing = client.post("/qwen/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "initialize"})
+            self.assertEqual(missing.status_code, 401, missing.text)
+            keyed = client.post(
+                "/qwen/mcp",
+                headers={
+                    "REDFOX_API_KEY": "test-key",
+                    "Accept": "application/json, text/event-stream",
+                    "Content-Type": "application/json",
+                },
+                json={
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "initialize",
+                    "params": {
+                        "protocolVersion": "2025-03-26",
+                        "capabilities": {},
+                        "clientInfo": {"name": "t", "version": "0"},
+                    },
+                },
+            )
+            self.assertNotEqual(keyed.status_code, 401, keyed.text)
+
+
 if __name__ == "__main__":
     unittest.main()

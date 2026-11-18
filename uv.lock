@@ -22,6 +22,7 @@ members = [
     "redfox-kuaishou-mcp",
     "redfox-mcp",
     "redfox-mcp-core",
+    "redfox-oauth-mcp",
     "redfox-qwen-mcp",
     "redfox-tiktok-mcp",
     "redfox-tools-mcp",
@@ -1321,6 +1322,23 @@ requires-dist = [
     { name = "fastmcp", specifier = ">=2.0" },
     { name = "httpx", specifier = ">=0.24" },
     { name = "redfox-python-sdk", directory = "../redfox-python-sdk" },
+]
+
+[[package]]
+name = "redfox-oauth-mcp"
+version = "0.1.0"
+source = { editable = "packages/redfox-oauth-mcp" }
+dependencies = [
+    { name = "fastmcp" },
+    { name = "httpx" },
+    { name = "uvicorn" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "fastmcp", specifier = ">=2.0" },
+    { name = "httpx", specifier = ">=0.24" },
+    { name = "uvicorn", specifier = ">=0.35" },
 ]
 
 [[package]]

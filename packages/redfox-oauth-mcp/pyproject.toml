@@ -1,0 +1,26 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "redfox-oauth-mcp"
+version = "0.1.0"
+description = "RedFox common OAuth authorization server for MCP channels (Doubao Work, QwenWork, ...)"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+keywords = ["mcp", "oauth", "redfox"]
+dependencies = [
+    "fastmcp>=2.0",
+    "httpx>=0.24",
+    "uvicorn>=0.35",
+]
+
+[project.scripts]
+redfox-oauth-mcp = "redfox_oauth_mcp.server:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/redfox_oauth_mcp"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src/redfox_oauth_mcp", "README.md"]

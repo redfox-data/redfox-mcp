@@ -79,7 +79,7 @@ async def _send_unauthorized(send: Send) -> None:
 
 def _wrap_mcp_route(app) -> None:
     for route in getattr(app, "routes", []):
-        if getattr(route, "path", None) == "/mcp":
+        if getattr(route, "path", None) == _mcp_path():
             route.app = AcceptApiKeyMiddleware(route.app)
             return
 
@@ -354,9 +354,15 @@ def _wrap_register_route(app) -> None:
             return
 
 
+def _mcp_path() -> str:
+    """MCP 端点路径。多渠道共用 mcp.redfox.hk 域名时设 REDFOX_MCP_PATH=/qwen/mcp，
+    应用直接按带前缀路径挂载，FC 路由无需重写。"""
+    return os.getenv("REDFOX_MCP_PATH", "").strip() or "/mcp"
+
+
 def build_app(mcp):
     configure(mcp)
-    app = mcp.http_app(path="/mcp", stateless_http=False, transport="streamable-http")
+    app = mcp.http_app(path=_mcp_path(), stateless_http=False, transport="streamable-http")
     _wrap_mcp_route(app)
     _wrap_authorization_metadata(app)
     _wrap_register_route(app)
