@@ -17,6 +17,7 @@ members = [
     "redfox-auto-mcp",
     "redfox-bilibili-mcp",
     "redfox-business-core",
+    "redfox-cloud-mcp",
     "redfox-douyin-mcp",
     "redfox-instagram-mcp",
     "redfox-kuaishou-mcp",
@@ -1236,6 +1237,17 @@ requires-dist = [
     { name = "httpx", specifier = ">=0.24" },
     { name = "redfox-python-sdk", directory = "../redfox-python-sdk" },
 ]
+
+[[package]]
+name = "redfox-cloud-mcp"
+version = "0.1.0"
+source = { editable = "packages/redfox-cloud-mcp" }
+dependencies = [
+    { name = "redfox-business-core" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "redfox-business-core", editable = "packages/redfox-business-core" }]
 
 [[package]]
 name = "redfox-douyin-mcp"
