@@ -2,6 +2,8 @@
 
 RedFoxHub 业务渠道（豆包/千问/云市场）MCP server 的共享基础包，不直接面向终端用户。
 
+**本包不发布到 PyPI，仅供三方业务 MCP（redfox-data-mcp、redfox-qwen-mcp、redfox-cloud-mcp）在 workspace 内本地引入**（uv workspace / 部署 zip 打包携带）。
+
 与 `redfox-mcp-core` 的区别：本包保留异步任务自动轮询（`run_task` / `poll` / `is_done`），供 redfox-data-mcp、redfox-qwen-mcp、redfox-cloud-mcp 使用；平台 MCP 包使用 master 上的 `redfox-mcp-core`（submit-only、参数枚举软提示）。
 
 提供能力：
