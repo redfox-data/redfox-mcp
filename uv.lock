@@ -15,6 +15,7 @@ members = [
     "redfox-ai-gen-mcp",
     "redfox-ai-search-mcp",
     "redfox-auto-mcp",
+    "redfox-basic-mcp",
     "redfox-bilibili-mcp",
     "redfox-business-core",
     "redfox-cloud-mcp",
@@ -1210,6 +1211,17 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [{ name = "redfox-mcp-core", editable = "packages/redfox-mcp-core" }]
+
+[[package]]
+name = "redfox-basic-mcp"
+version = "0.1.0"
+source = { editable = "packages/redfox-basic-mcp" }
+dependencies = [
+    { name = "redfox-business-core" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "redfox-business-core", editable = "packages/redfox-business-core" }]
 
 [[package]]
 name = "redfox-bilibili-mcp"
