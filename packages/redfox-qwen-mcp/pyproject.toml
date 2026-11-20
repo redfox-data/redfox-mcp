@@ -1,0 +1,30 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "redfox-qwen-mcp"
+version = "0.1.0"
+description = "RedFox data MCP for QwenWork (千问办公): find, describe, call and result over the RedFoxHub catalog"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+keywords = ["mcp", "redfox", "qwenwork"]
+dependencies = [
+    "redfox-business-core>=0.1.7",
+]
+
+[tool.uv.sources]
+redfox-business-core = { workspace = true }
+
+[project.scripts]
+redfox-qwen-mcp = "redfox_qwen_mcp.server:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/redfox_qwen_mcp"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"src/redfox_qwen_mcp/catalog.json" = "redfox_qwen_mcp/catalog.json"
+
+[tool.hatch.build.targets.sdist]
+include = ["src/redfox_qwen_mcp", "README.md"]

@@ -18,11 +18,14 @@ members = [
     "redfox-bilibili-mcp",
     "redfox-business-core",
     "redfox-cloud-mcp",
+    "redfox-data-mcp",
     "redfox-douyin-mcp",
     "redfox-instagram-mcp",
     "redfox-kuaishou-mcp",
     "redfox-mcp",
     "redfox-mcp-core",
+    "redfox-oauth-mcp",
+    "redfox-qwen-mcp",
     "redfox-tiktok-mcp",
     "redfox-tools-mcp",
     "redfox-toutiao-mcp",
@@ -1250,6 +1253,17 @@ dependencies = [
 requires-dist = [{ name = "redfox-business-core", editable = "packages/redfox-business-core" }]
 
 [[package]]
+name = "redfox-data-mcp"
+version = "0.2.0"
+source = { editable = "packages/redfox-data-mcp" }
+dependencies = [
+    { name = "redfox-business-core" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "redfox-business-core", editable = "packages/redfox-business-core" }]
+
+[[package]]
 name = "redfox-douyin-mcp"
 version = "0.3.1"
 source = { editable = "packages/redfox-douyin-mcp" }
@@ -1343,6 +1357,23 @@ requires-dist = [
 ]
 
 [[package]]
+name = "redfox-oauth-mcp"
+version = "0.1.0"
+source = { editable = "packages/redfox-oauth-mcp" }
+dependencies = [
+    { name = "fastmcp" },
+    { name = "httpx" },
+    { name = "uvicorn" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "fastmcp", specifier = ">=2.0" },
+    { name = "httpx", specifier = ">=0.24" },
+    { name = "uvicorn", specifier = ">=0.35" },
+]
+
+[[package]]
 name = "redfox-python-sdk"
 version = "0.7.11"
 source = { directory = "../redfox-python-sdk" }
@@ -1352,6 +1383,17 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [{ name = "httpx", specifier = ">=0.25.0" }]
+
+[[package]]
+name = "redfox-qwen-mcp"
+version = "0.1.0"
+source = { editable = "packages/redfox-qwen-mcp" }
+dependencies = [
+    { name = "redfox-business-core" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "redfox-business-core", editable = "packages/redfox-business-core" }]
 
 [[package]]
 name = "redfox-tiktok-mcp"
