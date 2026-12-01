@@ -30,6 +30,7 @@ from redfox_cloud_mcp.schema import (
 from redfox_cloud_mcp.search import DESCRIBE_LIMIT, by_id
 from redfox_cloud_mcp.search import describe as describe_catalog
 from redfox_cloud_mcp.search import find as find_catalog
+from redfox_cloud_mcp.source import compose_source
 from redfox_cloud_mcp.wrap import CALL_SOURCE, envelope, run_task, sdk_raw
 
 mcp = create_server("红狐数据(云市场)", __version__)
@@ -133,13 +134,15 @@ def call(capability: str, **kwargs: Any) -> Any:
 
     只填这个能力自己的参数，参数名和含义写在下面。取值或是否必填不确定时先 describe。编号不存在或参数不合法时不会请求上游。
     异步能力超时返回 taskId，再用 result 查询。榜单分类（体育、美食等）填 type。
+    source 是调用来源后缀，不参与能力参数校验。不传时来源为 aliyunmarket；传入 cloud_skill 时为 aliyunmarket-cloud_skill。
     """
+    caller_source = kwargs.pop("source", None)
     arguments = {key: value for key, value in kwargs.items() if value is not None}
     prepared = prepare(capability, arguments)
     if isinstance(prepared, dict):
         return envelope(400, prepared)
     item, payload, timeout = prepared
-    payload["source"] = CALL_SOURCE
+    payload["source"] = compose_source(CALL_SOURCE, caller_source)
     if item["kind"] == "async":
         code, res = run_task(_method(item["sdk"]), _method(item["result"]), int(timeout or 240), **payload)
     elif item["kind"] == "upload":
@@ -175,19 +178,34 @@ for _spec in param_specs():
             ],
         )
     )
+_call_params.append(
+    inspect.Parameter(
+        "source",
+        inspect.Parameter.KEYWORD_ONLY,
+        default=None,
+        annotation=Annotated[
+            Optional[str],
+            Field(description="调用来源后缀，例如 cloud_skill。服务端组装为 aliyunmarket-<后缀>；不传则只记 aliyunmarket"),
+        ],
+    )
+)
 _bind(call, _call_params)
 mcp.tool()(call)
 
 
-def result(capability: str, task_id: str) -> Any:
+def result(capability: str, task_id: str, source: str | None = None) -> Any:
     """查询异步任务。capability 用当时 call 的同一个编号，task_id 用返回里的 taskId。
 
-    当前会超时并返回 taskId 的是各平台视频文案提取。
+    当前会超时并返回 taskId 的是各平台视频文案提取。source 与当时 call 的后缀相同。
     """
     item = by_id().get(capability)
     if item is None or item["kind"] != "async" or not item.get("result"):
         return envelope(400, {"message": "这个能力不是异步任务或编号不存在", "capability": capability})
-    code, res = sdk_raw(_method(item["result"]), task_id=task_id, source=CALL_SOURCE)
+    code, res = sdk_raw(
+        _method(item["result"]),
+        task_id=task_id,
+        source=compose_source(CALL_SOURCE, source),
+    )
     return envelope(code, res)
 
 
@@ -201,6 +219,15 @@ _bind(result, [
         "task_id",
         inspect.Parameter.POSITIONAL_OR_KEYWORD,
         annotation=Annotated[str, Field(description="call 超时返回的 taskId")],
+    ),
+    inspect.Parameter(
+        "source",
+        inspect.Parameter.KEYWORD_ONLY,
+        default=None,
+        annotation=Annotated[
+            Optional[str],
+            Field(description="与当时 call 相同的来源后缀，例如 cloud_skill"),
+        ],
     ),
 ])
 mcp.tool()(result)
