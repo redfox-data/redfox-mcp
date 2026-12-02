@@ -308,6 +308,40 @@ class WorkBuddyClientTests(unittest.TestCase):
                 query = parse_qs(urlsplit(authorized.headers["location"]).query)
                 self.assertEqual(query["source"], ["workbuddy"])
 
+    def test_consent_source_workbuddy_for_loopback_callback(self):
+        """WorkBuddy 本地/桌面客户端走本机回环回调（线上实测场景）。
+
+        回调 http://127.0.0.1:<随机端口>/oauth/callback 不在域名白名单，
+        但按回环/client_name 识别归 workbuddy，不再误标 doubaobangong。
+        """
+        verifier = "wb-loopback-verifier-0123456789abcdefghi"
+        loopback = "http://127.0.0.1:49299/oauth/callback"
+        with _client(self.store) as client:
+            with patch.dict(
+                os.environ,
+                {"REDFOX_OAUTH_CONSENT_URL": "https://redfox.hk/oauth/consent"},
+            ):
+                registered = client.post(
+                    "/register",
+                    json={"client_name": "MCP Client", "redirect_uris": [loopback]},
+                )
+                self.assertEqual(registered.status_code, 201, registered.text)
+                client_id = registered.json()["client_id"]
+                authorized = client.get(
+                    "/authorize",
+                    params={
+                        "response_type": "code",
+                        "client_id": client_id,
+                        "redirect_uri": loopback,
+                        "code_challenge": _code_challenge(verifier),
+                        "code_challenge_method": "S256",
+                    },
+                    follow_redirects=False,
+                )
+                self.assertEqual(authorized.status_code, 302, authorized.text)
+                query = parse_qs(urlsplit(authorized.headers["location"]).query)
+                self.assertEqual(query["source"], ["workbuddy"])
+
     def test_authorize_rejects_domain_spoof(self):
         verifier = "wb-spoof-verifier-0123456789abcdefghijk"
         with _client(self.store) as client:

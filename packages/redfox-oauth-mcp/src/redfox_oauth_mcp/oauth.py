@@ -203,6 +203,37 @@ def workbuddy_callback_allowed(redirect_uri: AnyUrl | None) -> bool:
     return False
 
 
+def _is_loopback_uri(redirect_uri: AnyUrl | None) -> bool:
+    """回调是否为本机回环（127.0.0.1 / localhost / ::1，端口任意）。"""
+    if redirect_uri is None:
+        return False
+    parts = urlsplit(str(redirect_uri))
+    if parts.scheme.lower() not in ("http", "https"):
+        return False
+    host = parts.netloc.rsplit("@", 1)[-1].split(":")[0].strip("[]").lower()
+    return host in ("127.0.0.1", "localhost", "::1")
+
+
+# WorkBuddy 本地/桌面客户端 DCR 动态注册后用本机回环回调换码（端口随机，
+# 实测 http://127.0.0.1:<port>/oauth/callback），域名白名单判不中会误标
+# doubaobangong；client_name 含 workbuddy/codebuddy 或回环回调都归 workbuddy。
+# 豆包自定义链接同样走回环，会被归成 workbuddy 品牌页——source 只影响同意页
+# 展示与统计，不影响发码，属可接受取舍；豆包连接器走域名前缀仍归 doubaobangong。
+WORKBUDDY_CLIENT_NAME_HINTS = ("workbuddy", "codebuddy")
+
+
+def workbuddy_client_hinted(
+    client_name: Optional[str], redirect_uri: AnyUrl | None
+) -> bool:
+    """是否应把该客户端按 WorkBuddy 渠道分流（域名白名单 / client_name / 回环）。"""
+    name = (client_name or "").lower()
+    if any(hint in name for hint in WORKBUDDY_CLIENT_NAME_HINTS):
+        return True
+    if workbuddy_callback_allowed(redirect_uri):
+        return True
+    return _is_loopback_uri(redirect_uri)
+
+
 def _fixed_qwen_client() -> "_CompatClient":
     """未走 DCR 时的预注册公开客户端：固定 client_id、回调白名单、无 secret。"""
     return _CompatClient(
@@ -337,7 +368,7 @@ class RedFoxOAuthProvider(InMemoryOAuthProvider):
             QWEN_CONSENT_SOURCE
             if _is_qwen_client(client.client_id, params.redirect_uri)
             else WORKBUDDY_CONSENT_SOURCE
-            if workbuddy_callback_allowed(params.redirect_uri)
+            if workbuddy_client_hinted(client.client_name, params.redirect_uri)
             else DOUBAO_CONSENT_SOURCE
         )
         txn_id = secrets.token_urlsafe(24)
