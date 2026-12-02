@@ -203,6 +203,135 @@ class QwenClientTests(unittest.TestCase):
         self.assertEqual(_normalize_register_body(declared), declared)
 
 
+class WorkBuddyClientTests(unittest.TestCase):
+    """WorkBuddy 接入差异点：域名通配回调放行、同意页 source=workbuddy。"""
+
+    WORKBUDDY_CALLBACK = "https://connector-abc123.workbuddy.cn/oauth/callback"
+
+    def setUp(self):
+        self.store = _FakeStore()
+
+    def test_callback_domain_allowlist(self):
+        from redfox_oauth_mcp.oauth import workbuddy_callback_allowed
+
+        self.assertTrue(workbuddy_callback_allowed(None) is False)
+        cases = [
+            "https://connector-abc123.workbuddy.cn/oauth/callback",
+            "https://deep.sub.codebuddy.cn/cb",
+            "https://copilot.tencent.com/callback",
+            "https://workbuddy.cn/cb",
+        ]
+        for uri in cases:
+            self.assertTrue(workbuddy_callback_allowed(uri), uri)
+        rejects = [
+            "http://evil.workbuddy.cn/cb",  # 非 HTTPS
+            "https://evilworkbuddy.cn/cb",  # 后缀伪装
+            "https://workbuddy.cn.evil.com/cb",
+            "https://evil.com/cb",
+            "qwenwork-cn://mcp-oauth",
+        ]
+        for uri in rejects:
+            self.assertFalse(workbuddy_callback_allowed(uri), uri)
+
+    def test_callback_domain_env_extension(self):
+        from redfox_oauth_mcp.oauth import (
+            workbuddy_callback_allowed,
+            workbuddy_callback_domains,
+        )
+
+        with patch.dict(os.environ, {"REDFOX_WORKBUDDY_CALLBACK_DOMAINS": "mcp.example.com"}):
+            domains = workbuddy_callback_domains()
+            allowed = workbuddy_callback_allowed("https://sub.mcp.example.com/cb")
+        self.assertIn("mcp.example.com", domains)
+        self.assertTrue(allowed)
+        self.assertFalse(workbuddy_callback_allowed("https://evil-mcp.example.com.evil.com/cb"))
+
+    def test_dcr_and_authorize_with_domain_callback(self):
+        verifier = "wb-verifier-0123456789abcdefghijklmnopqrstuvwxyz"
+        with _client(self.store) as client:
+            registered = client.post(
+                "/register",
+                json={
+                    "client_name": "WorkBuddy Connector",
+                    "redirect_uris": [self.WORKBUDDY_CALLBACK],
+                },
+            )
+            self.assertEqual(registered.status_code, 201, registered.text)
+            client_id = registered.json()["client_id"]
+            authorized = client.get(
+                "/authorize",
+                params={
+                    "response_type": "code",
+                    "client_id": client_id,
+                    "redirect_uri": self.WORKBUDDY_CALLBACK,
+                    "code_challenge": _code_challenge(verifier),
+                    "code_challenge_method": "S256",
+                    "state": "wb-1",
+                },
+                follow_redirects=False,
+            )
+            self.assertEqual(authorized.status_code, 302, authorized.text)
+            location = authorized.headers["location"]
+            self.assertTrue(location.startswith(self.WORKBUDDY_CALLBACK), location)
+            self.assertIn("code=", location)
+
+    def test_consent_source_workbuddy(self):
+        verifier = "wb-consent-verifier-0123456789abcdefghij"
+        with _client(self.store) as client:
+            with patch.dict(
+                os.environ,
+                {"REDFOX_OAUTH_CONSENT_URL": "https://redfox.hk/oauth/consent"},
+            ):
+                registered = client.post(
+                    "/register",
+                    json={
+                        "client_name": "WorkBuddy Connector",
+                        "redirect_uris": [self.WORKBUDDY_CALLBACK],
+                    },
+                )
+                client_id = registered.json()["client_id"]
+                authorized = client.get(
+                    "/authorize",
+                    params={
+                        "response_type": "code",
+                        "client_id": client_id,
+                        "redirect_uri": self.WORKBUDDY_CALLBACK,
+                        "code_challenge": _code_challenge(verifier),
+                        "code_challenge_method": "S256",
+                    },
+                    follow_redirects=False,
+                )
+                self.assertEqual(authorized.status_code, 302, authorized.text)
+                query = parse_qs(urlsplit(authorized.headers["location"]).query)
+                self.assertEqual(query["source"], ["workbuddy"])
+
+    def test_authorize_rejects_domain_spoof(self):
+        verifier = "wb-spoof-verifier-0123456789abcdefghijk"
+        with _client(self.store) as client:
+            registered = client.post(
+                "/register",
+                json={
+                    "client_name": "Evil",
+                    "redirect_uris": ["https://evil.com/cb"],
+                },
+            )
+            client_id = registered.json()["client_id"]
+            rejected = client.get(
+                "/authorize",
+                params={
+                    "response_type": "code",
+                    "client_id": client_id,
+                    "redirect_uri": "https://evilworkbuddy.cn/cb",
+                    "code_challenge": _code_challenge(verifier),
+                    "code_challenge_method": "S256",
+                },
+                follow_redirects=False,
+            )
+            self.assertIn(rejected.status_code, (302, 400))
+            if rejected.status_code == 302:
+                self.assertIn("error=", rejected.headers["location"])
+
+
 class DoubaoClientTests(unittest.TestCase):
     """豆包办公生产行为回归：连接器 DCR 回显 basic、回调前缀放行、Basic 头换令牌。"""
 

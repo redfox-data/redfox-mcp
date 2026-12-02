@@ -10,6 +10,9 @@
 - 千问办公：固定 client_id=qwenwork 预注册兜底（公共客户端）；回调地址
   精确白名单（qwenwork-cn:// 自定义协议 + Nango 代理回调）；DCR 未声明
   一律归一 none；同意页 source=qwenwork。
+- WorkBuddy Connector：回调按域名白名单放行（*.workbuddy.cn、
+  *.codebuddy.cn、copilot.tencent.com，回调由平台自动生成无法逐条预注册）；
+  同意页 source=workbuddy。
 
 状态落后台远端存储（oauth_store.py），动态客户端、同意页事务、授权码、
 访问/刷新令牌不落进程内存。存储键格式、令牌前缀（rf_）、TTL 与豆包线上
@@ -103,6 +106,7 @@ class _PendingConsent:
 # 同意页来源按渠道区分，便于红狐侧统计与页面差异化。
 DOUBAO_CONSENT_SOURCE = "doubaobangong"
 QWEN_CONSENT_SOURCE = "qwenwork"
+WORKBUDDY_CONSENT_SOURCE = "workbuddy"
 
 
 def _consent_page_url() -> str:
@@ -160,6 +164,42 @@ def _is_qwen_client(client_id: Optional[str], redirect_uri: AnyUrl | None) -> bo
     return redirect_uri is not None and str(redirect_uri) in callback_uris()
 
 
+# WorkBuddy Connector 文档要求服务方把回调域名加入白名单并支持多级子域
+# 通配：*.workbuddy.cn、*.codebuddy.cn、copilot.tencent.com。回调 URI 由
+# WorkBuddy 系统按 connector source 自动生成，无法逐条预注册，故按域名放行；
+# HTTPS + 域名后缀匹配（裸域与其任意层级子域），协议、路径、查询串不限制。
+WORKBUDDY_CALLBACK_DOMAINS: list[str] = [
+    "workbuddy.cn",
+    "codebuddy.cn",
+    "copilot.tencent.com",
+]
+
+
+def workbuddy_callback_domains() -> list[str]:
+    """默认域名 + REDFOX_WORKBUDDY_CALLBACK_DOMAINS 追加项（逗号或换行分隔）。"""
+    domains = list(WORKBUDDY_CALLBACK_DOMAINS)
+    extra = os.getenv("REDFOX_WORKBUDDY_CALLBACK_DOMAINS", "")
+    for item in extra.replace(",", "\n").split("\n"):
+        item = item.strip().lower()
+        if item and item not in domains:
+            domains.append(item)
+    return domains
+
+
+def workbuddy_callback_allowed(redirect_uri: AnyUrl | None) -> bool:
+    """回调 URI 是否落在 WorkBuddy 域名白名单内。"""
+    if redirect_uri is None:
+        return False
+    parts = urlsplit(str(redirect_uri))
+    if parts.scheme.lower() != "https" or not parts.netloc:
+        return False
+    host = parts.netloc.rsplit("@", 1)[-1].split(":")[0].lower()
+    for domain in workbuddy_callback_domains():
+        if host == domain or host.endswith("." + domain):
+            return True
+    return False
+
+
 def _fixed_qwen_client() -> "_CompatClient":
     """未走 DCR 时的预注册公开客户端：固定 client_id、回调白名单、无 secret。"""
     return _CompatClient(
@@ -173,10 +213,11 @@ def _fixed_qwen_client() -> "_CompatClient":
 
 
 class _CompatClient(OAuthClientInformationFull):
-    """合并两个渠道的客户端兼容规则，读取归一与校验放宽。
+    """合并各渠道的客户端兼容规则，读取归一与校验放宽。
 
     - redirect_uri：豆包回调前缀、千问回调白名单精确命中时放行（自定义协议
-      qwenwork-cn:// 多数校验器默认只认 HTTPS，需显式放行）；其余回落 SDK
+      qwenwork-cn:// 多数校验器默认只认 HTTPS，需显式放行）；WorkBuddy
+      按域名白名单放行（平台自动生成回调无法逐条预注册）；其余回落 SDK
       的注册值精确匹配；
     - scope：OAuth 2.0 可选参数，客户端可能动态追加 scope，与注册值不一定
       一致，SDK 默认按注册值精确匹配、不符即 invalid_scope 拒掉，这里放行，
@@ -191,6 +232,8 @@ class _CompatClient(OAuthClientInformationFull):
             text = str(redirect_uri)
             if text.startswith(DOUBAO_CALLBACK_PREFIX) or text in callback_uris():
                 return redirect_uri
+        if workbuddy_callback_allowed(redirect_uri):
+            return redirect_uri
         return super().validate_redirect_uri(redirect_uri)
 
     def validate_scope(self, requested_scope: str | None) -> list[str] | None:
@@ -290,6 +333,8 @@ class RedFoxOAuthProvider(InMemoryOAuthProvider):
         source = (
             QWEN_CONSENT_SOURCE
             if _is_qwen_client(client.client_id, params.redirect_uri)
+            else WORKBUDDY_CONSENT_SOURCE
+            if workbuddy_callback_allowed(params.redirect_uri)
             else DOUBAO_CONSENT_SOURCE
         )
         txn_id = secrets.token_urlsafe(24)
