@@ -33,6 +33,7 @@ members = [
     "redfox-twitter-mcp",
     "redfox-wechat-channels-mcp",
     "redfox-wechat-mcp",
+    "redfox-workbuddy-mcp",
     "redfox-xiaohongshu-mcp",
     "redfox-youtube-mcp",
 ]
@@ -1472,6 +1473,17 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [{ name = "redfox-mcp-core", editable = "packages/redfox-mcp-core" }]
+
+[[package]]
+name = "redfox-workbuddy-mcp"
+version = "0.1.0"
+source = { editable = "packages/redfox-workbuddy-mcp" }
+dependencies = [
+    { name = "redfox-business-core" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "redfox-business-core", editable = "packages/redfox-business-core" }]
 
 [[package]]
 name = "redfox-xiaohongshu-mcp"
