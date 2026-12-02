@@ -166,9 +166,12 @@ class WorkBuddyClientTests(unittest.TestCase):
         self.assertTrue(callback_domain_allowed("https://api.workbuddy.cn/callback"))
         self.assertTrue(callback_domain_allowed("https://deep.sub.codebuddy.cn/cb?x=1"))
         self.assertTrue(callback_domain_allowed("https://copilot.tencent.com/oauth/callback"))
+        self.assertTrue(callback_domain_allowed("https://connector.workbuddy.ai/oauth/callback"))
+        self.assertTrue(callback_domain_allowed("https://staging-codebuddy.tencent.com/oauth/callback"))
         # 域名后缀伪装与明文 http 不放行
         self.assertFalse(callback_domain_allowed("https://evilworkbuddy.cn/callback"))
         self.assertFalse(callback_domain_allowed("https://workbuddy.cn.evil.com/callback"))
+        self.assertFalse(callback_domain_allowed("https://workbuddy-ai.com/callback"))
         self.assertFalse(callback_domain_allowed("http://connector.workbuddy.cn/callback"))
 
     def test_callback_env_extras_exact_match(self):

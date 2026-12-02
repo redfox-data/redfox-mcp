@@ -220,6 +220,8 @@ class WorkBuddyClientTests(unittest.TestCase):
             "https://deep.sub.codebuddy.cn/cb",
             "https://copilot.tencent.com/callback",
             "https://workbuddy.cn/cb",
+            "https://connector-abc123.workbuddy.ai/oauth/callback",
+            "https://staging-codebuddy.tencent.com/cb",
         ]
         for uri in cases:
             self.assertTrue(workbuddy_callback_allowed(uri), uri)
@@ -227,6 +229,7 @@ class WorkBuddyClientTests(unittest.TestCase):
             "http://evil.workbuddy.cn/cb",  # 非 HTTPS
             "https://evilworkbuddy.cn/cb",  # 后缀伪装
             "https://workbuddy.cn.evil.com/cb",
+            "https://workbuddy-ai.com/cb",
             "https://evil.com/cb",
             "qwenwork-cn://mcp-oauth",
         ]

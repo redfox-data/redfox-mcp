@@ -262,13 +262,16 @@ def fixed_client_id() -> str:
 
 
 # WorkBuddy Connector 文档要求服务方把回调域名加入白名单并支持多级子域名
-# 通配：*.workbuddy.cn、*.codebuddy.cn、copilot.tencent.com。回调 URI 由
-# WorkBuddy 系统按 connector source 自动生成，无法逐条预注册，故按域名放行；
-# HTTPS + 域名后缀匹配（裸域与其任意层级子域），协议、路径、查询串不限制。
+# 通配：*.workbuddy.cn、*.workbuddy.ai、*.codebuddy.cn、copilot.tencent.com、
+# staging-codebuddy.tencent.com。回调 URI 由 WorkBuddy 系统按 connector source
+# 自动生成，无法逐条预注册，故按域名放行；HTTPS + 域名后缀匹配（裸域与其
+# 任意层级子域），协议、路径、查询串不限制。
 WORKBUDDY_CALLBACK_DOMAINS: list[str] = [
     "workbuddy.cn",
+    "workbuddy.ai",
     "codebuddy.cn",
     "copilot.tencent.com",
+    "staging-codebuddy.tencent.com",
 ]
 
 
