@@ -64,6 +64,9 @@ def _capability_groups() -> list[tuple[str, list[str]]]:
         ("懂车帝", lambda item: item["id"].startswith("auto.dongchedi.")),
         ("汽车之家", lambda item: item["id"].startswith("auto.autohome.")),
         ("易车", lambda item: item["id"].startswith("auto.yiche.")),
+        ("AI 搜索", lambda item: item["platform"] == "ai_search"),
+        ("AI 生成", lambda item: item["platform"] == "ai_gen"),
+        ("下载与上传", lambda item: item["platform"] == "tools"),
     ]
     catalog = load_catalog()
     groups = []
@@ -93,7 +96,7 @@ def find_param_descriptions() -> dict[str, str]:
     return {
         "query": "要找的能力，中英文都可以。例如「抖音体育榜单」「快手搜索作品」。编号已经在 call 的列表里时不要调用。",
         "platform": "只查一个已开放平台，用编号或中文名。可选：" + platform_line() + "。",
-        "category": "只查一个类别：social 是社媒，auto 是汽车（懂车帝、汽车之家、易车）。不传则不按类别限制。",
+        "category": "只查一个类别：social 是社媒，auto 是汽车（懂车帝、汽车之家、易车），ai 是 AI 搜索与图片/视频生成，tools 是下载与上传。不传则不按类别限制。",
     }
 
 
@@ -112,7 +115,8 @@ PARAM_TEXT = {
 def instructions() -> str:
     example = "douyin.get.daily.hot.rank"
     return (
-        "红狐数据(RedFox)提供抖音、小红书、快手、微信公众号、微信视频号、B站、头条、TikTok、Instagram、X（推特）、YouTube、懂车帝、汽车之家、易车等平台的公开数据能力。一次 call 只调一个能力。\n"
+        "红狐数据(RedFox)提供抖音、小红书、快手、微信公众号、微信视频号、B站、头条、TikTok、Instagram、X（推特）、YouTube、懂车帝、汽车之家、易车等平台的公开数据，"
+        "以及 AI 搜索、图片与视频生成、下载上传等创作能力。一次 call 只调一个能力。\n"
         f"能力编号形如 platform.resource.action，例如 {example}。\n"
         f"{platform_capabilities_text()}\n"
         "编号能从 call 的 capability 列表里看出来时，直接 call；参数名或取值不确定时先 describe。"

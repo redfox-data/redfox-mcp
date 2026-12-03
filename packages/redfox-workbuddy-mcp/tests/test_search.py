@@ -9,7 +9,7 @@ class SchemaTests(unittest.TestCase):
         from redfox_workbuddy_mcp.schema import capability_ids, instructions, param_specs
 
         text = instructions()
-        self.assertTrue(text.startswith("红狐数据(RedFox)提供抖音、小红书、快手、微信公众号、微信视频号、B站、头条、TikTok、Instagram、X（推特）、YouTube、懂车帝、汽车之家、易车等平台的公开数据能力。"))
+        self.assertTrue(text.startswith("红狐数据(RedFox)提供抖音、小红书、快手、微信公众号、微信视频号、B站、头条、TikTok、Instagram、X（推特）、YouTube、懂车帝、汽车之家、易车等平台的公开数据，以及 AI 搜索、图片与视频生成、下载上传等创作能力。"))
         self.assertIn("douyin.get.daily.hot.rank", text)
         self.assertIn("抖音：", text)
         self.assertIn("体育", text)
@@ -21,9 +21,9 @@ class SchemaTests(unittest.TestCase):
         self.assertIn("keyword", described)
         self.assertNotIn("ai_gen", text)
         self.assertNotIn("ai_search", text)
-        self.assertNotIn("AI 搜索", text)
-        self.assertNotIn("tools（", text)
-        self.assertNotIn("上传", text)
+        self.assertIn("AI 搜索", text)
+        self.assertIn("下载与上传", text)
+        self.assertIn("上传", text)
         self.assertIn("https://redfox.hk?source=workbuddy", text)
         self.assertIn("红狐数据工具暂无当前数据", text)
         self.assertIn("抖音：", text)
@@ -34,39 +34,48 @@ class SchemaTests(unittest.TestCase):
         fields = find_param_descriptions()
         self.assertIn("抖音体育榜单", fields["query"])
         self.assertIn("douyin（抖音）", fields["platform"])
-        self.assertNotIn("下载与上传", fields["platform"])
-        self.assertNotIn("AI 生成", fields["platform"])
+        self.assertIn("下载与上传", fields["platform"])
+        self.assertIn("AI 生成", fields["platform"])
         self.assertIn("小红书", fields["platform"])
         self.assertIn("social", fields["category"])
         self.assertIn("auto", fields["category"])
-        self.assertNotIn("tools", fields["category"])
+        self.assertIn("ai", fields["category"])
+        self.assertIn("tools", fields["category"])
         for name, desc in described.items():
             self.assertFalse(desc.startswith("参数 "), name)
-            self.assertNotIn("上传", desc)
-            self.assertNotIn("文生图", desc)
 
 
-class HiddenPlatformTests(unittest.TestCase):
-    def test_download_and_image_gen_stay_out_of_the_catalog(self):
+class AllPlatformsOpenTests(unittest.TestCase):
+    def test_tools_ai_search_and_ai_gen_are_in_the_catalog(self):
         from redfox_workbuddy_mcp.search import load_catalog
 
         ids = [item["id"] for item in load_catalog()]
-        self.assertEqual(len(ids), 96)
-        self.assertFalse(any(item.startswith(("tools.", "ai_gen.", "ai_search.")) for item in ids))
-        hidden = describe([
+        self.assertEqual(len(ids), 118)
+        self.assertTrue(any(item.startswith("tools.") for item in ids))
+        self.assertTrue(any(item.startswith("ai_gen.") for item in ids))
+        self.assertTrue(any(item.startswith("ai_search.") for item in ids))
+        described = describe([
             "tools.download",
             "ai_gen.gpt.image.generate",
             "ai_search.kimi",
             "douyin.get.daily.hot.rank",
         ])
-        self.assertEqual(
-            hidden["missing"],
-            ["tools.download", "ai_gen.gpt.image.generate", "ai_search.kimi"],
-        )
-        self.assertEqual([item["id"] for item in hidden["capabilities"]], ["douyin.get.daily.hot.rank"])
+        self.assertEqual(described["missing"], [])
+        self.assertEqual(len(described["capabilities"]), 4)
         looked = find("下载图片")
-        self.assertFalse(any(item["id"].startswith(("tools.", "ai_gen.")) for item in looked["matches"] + looked["nearest"]))
-        self.assertIsInstance(prepare("tools.upload.image", {"file": "a.png", "format": "png"}), dict)
+        self.assertTrue(any(item["id"].startswith("tools.") for item in looked["matches"] + looked["nearest"]))
+        prepared = prepare("tools.upload.image", {"file": "a.png", "format": "png"})
+        self.assertIsInstance(prepared, tuple)
+        self.assertEqual(prepared[1]["source"], "workbuddy")
+
+    def test_find_and_describe_support_ai_categories(self):
+        kimi = find("kimi 联网搜索")
+        self.assertIn("ai_search.kimi", [item["id"] for item in kimi["matches"] + kimi["nearest"]])
+        by_category = find("kimi", category="ai")
+        self.assertTrue(by_category["matches"])
+        self.assertTrue(all(item["category"] == "ai" for item in by_category["matches"]))
+        tools = find("下载图片")
+        self.assertTrue(any(item["id"].startswith("tools.") for item in tools["matches"] + tools["nearest"]))
 
     def test_xiaohongshu_is_available(self):
         xhs = find("小红书笔记")
@@ -100,10 +109,10 @@ class FindTests(unittest.TestCase):
         self.assertTrue(result["unknown"])
         self.assertTrue(result["nearest"])
 
-    def test_kimi_search_is_closed(self):
+    def test_kimi_search_is_open(self):
         result = find("kimi 联网搜索")
         ids = [item["id"] for item in result["matches"]]
-        self.assertNotIn("ai_search.kimi", ids)
+        self.assertIn("ai_search.kimi", ids)
 
     def test_broad_query_caps_at_six(self):
         result = find("搜索")
