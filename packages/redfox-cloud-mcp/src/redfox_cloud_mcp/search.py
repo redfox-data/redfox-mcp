@@ -34,6 +34,7 @@ PLATFORM_ALIASES: list[tuple[str, list[str]]] = [
     ("kuaishou", ["kuaishou", "快手"]),
     ("toutiao", ["toutiao", "今日头条", "头条"]),
     ("douyin", ["douyin", "抖音"]),
+    ("hotspot", ["hotspot", "全网热点", "聚合热点", "热搜"]),
     ("tiktok", ["tiktok"]),
     ("instagram", ["instagram", "ins"]),
     ("twitter", ["twitter", "推特"]),

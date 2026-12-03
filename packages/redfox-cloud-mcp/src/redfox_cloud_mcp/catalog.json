@@ -4538,5 +4538,120 @@
         "get transcript"
       ]
     }
+  },
+  {
+    "legacy_tool": "hotspot_get_top10",
+    "summary_zh": "全网聚合热点 TOP10 列表。汇总抖音、快手、微博、B站、知乎、今日头条、百度、小红书的热点。start_date、end_date 格式 yyyy-MM-dd HH:mm:ss，均为必填。",
+    "name_zh": "全网聚合热点 TOP10 列表",
+    "params": [
+      {
+        "name": "start_date",
+        "type": "str",
+        "required": true
+      },
+      {
+        "name": "end_date",
+        "type": "str",
+        "required": true
+      }
+    ],
+    "one_of": [],
+    "kind": "sync",
+    "sdk": "hotspot.get_top10",
+    "result": null,
+    "source": "全网聚合热点 TOP10 列表-MCP",
+    "platform": "hotspot",
+    "category": "social",
+    "id": "hotspot.get.top10",
+    "name_en": "get top10",
+    "aliases": {
+      "zh": [],
+      "en": [
+        "hotspot_get_top10",
+        "get top10"
+      ]
+    }
+  },
+  {
+    "legacy_tool": "hotspot_search_by_keywords",
+    "summary_zh": "全网关键词热搜查询。keywords 为关键词列表（必填）。start_date、end_date 为查询起止时间（必填），跨度不超过 30 天。platforms 为平台编码列表，可选，不传则查全部平台。平台编码：1=快手，2=抖音，5=微博，6=小红书，7=百度，8=B站，9=知乎，10=今日头条。",
+    "name_zh": "全网关键词热搜查询",
+    "params": [
+      {
+        "name": "keywords",
+        "type": "List[str]",
+        "required": true
+      },
+      {
+        "name": "start_date",
+        "type": "str",
+        "required": true
+      },
+      {
+        "name": "end_date",
+        "type": "str",
+        "required": true
+      },
+      {
+        "name": "platforms",
+        "type": "Optional[List[int]]",
+        "required": false,
+        "default": null
+      }
+    ],
+    "one_of": [],
+    "kind": "sync",
+    "sdk": "hotspot.search_by_keywords",
+    "result": null,
+    "source": "全网关键词热搜查询-MCP",
+    "platform": "hotspot",
+    "category": "social",
+    "id": "hotspot.search.by.keywords",
+    "name_en": "search by keywords",
+    "aliases": {
+      "zh": [],
+      "en": [
+        "hotspot_search_by_keywords",
+        "search by keywords"
+      ]
+    }
+  },
+  {
+    "legacy_tool": "hotspot_get_platform_rank",
+    "summary_zh": "各平台热点榜。platform 为平台编码（必填）：1=快手，2=抖音，5=微博，6=小红书，7=百度，8=B站，9=知乎，10=今日头条。start_date、end_date 格式 yyyy-MM-dd，均为必填。",
+    "name_zh": "各平台热点榜",
+    "params": [
+      {
+        "name": "platform",
+        "type": "int",
+        "required": true
+      },
+      {
+        "name": "start_date",
+        "type": "str",
+        "required": true
+      },
+      {
+        "name": "end_date",
+        "type": "str",
+        "required": true
+      }
+    ],
+    "one_of": [],
+    "kind": "sync",
+    "sdk": "hotspot.get_platform_rank",
+    "result": null,
+    "source": "各平台热点榜-MCP",
+    "platform": "hotspot",
+    "category": "social",
+    "id": "hotspot.get.platform.rank",
+    "name_en": "get platform rank",
+    "aliases": {
+      "zh": [],
+      "en": [
+        "hotspot_get_platform_rank",
+        "get platform rank"
+      ]
+    }
   }
 ]

@@ -13,6 +13,7 @@ PLATFORM_LABELS = {
     "auto": "汽车（懂车帝、汽车之家、易车）",
     "bilibili": "B站",
     "douyin": "抖音",
+    "hotspot": "全网热点",
     "instagram": "Instagram",
     "kuaishou": "快手",
     "tiktok": "TikTok",
@@ -61,6 +62,7 @@ def _capability_groups() -> list[tuple[str, list[str]]]:
         ("Instagram", lambda item: item["platform"] == "instagram"),
         ("X（推特）", lambda item: item["platform"] == "twitter"),
         ("YouTube", lambda item: item["platform"] == "youtube"),
+        ("全网热点", lambda item: item["platform"] == "hotspot"),
         ("懂车帝", lambda item: item["id"].startswith("auto.dongchedi.")),
         ("汽车之家", lambda item: item["id"].startswith("auto.autohome.")),
         ("易车", lambda item: item["id"].startswith("auto.yiche.")),
@@ -112,7 +114,7 @@ PARAM_TEXT = {
 def instructions() -> str:
     example = "douyin.get.daily.hot.rank"
     return (
-        "红狐数据(RedFox)提供抖音、快手、小红书、微信公众号、微信视频号、B站、头条、懂车帝、汽车之家、易车等平台的公开数据能力。一次 call 只调一个能力。\n"
+        "红狐数据(RedFox)提供抖音、快手、小红书、微信公众号、微信视频号、B站、头条、懂车帝、汽车之家、易车、全网热点等平台的公开数据能力。一次 call 只调一个能力。\n"
         f"能力编号形如 platform.resource.action，例如 {example}。\n"
         f"{platform_capabilities_text()}\n"
         "编号能从 call 的 capability 列表里看出来时，直接 call；参数名或取值不确定时先 describe。"
